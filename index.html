@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Territory War Brasil - TikTok Live</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 9999px;
+        }
+        .game-shell {
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+        #arenaWrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            background: #18181b;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .toast-pill {
+            animation: toastSlide 0.22s ease-out;
+        }
+        @keyframes toastSlide {
+            from { opacity: 0; transform: translate(-50%, 8px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .btn-game {
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .btn-game:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased">
+
+    <div class="game-shell px-2.5 py-2 gap-2">
+        <!-- Cabeçalho compacto -->
+        <header class="flex items-center justify-between bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-1.5 shadow">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" id="liveDot"></span>
+                <div class="truncate">
+                    <h1 class="text-xs font-black tracking-wide uppercase text-white leading-tight truncate">Territory War BR</h1>
+                    <div class="flex items-center gap-1.5 text-[10px] text-zinc-400">
+                        <span id="roundBadge" class="font-bold text-amber-400">Rodada #1</span>
+                        <span>•</span>
+                        <span id="metaBadge">Meta: 40%</span>
+                        <span>•</span>
+                        <span id="playersBadge" class="text-sky-400 font-bold">👥 12</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnToggleSimQuick" class="btn-game px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow">
+                    ▶ Simular
+                </button>
+                <button id="btnTogglePanel" class="btn-game px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-[11px] font-bold">
+                    ⚙️ Painel
+                </button>
+            </div>
+        </header>
+
+        <!-- Placar compacto dos times -->
+        <section id="scoreboard" class="grid grid-cols-4 gap-1 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-1.5">
+            <!-- Preenchido via JS -->
+        </section>
+
+        <!-- Arena Principal -->
+        <main id="arenaWrapper">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Toast flutuante de eventos da live -->
+            <div id="toastContainer" class="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 w-[92%] flex flex-col items-center gap-1 z-20"></div>
+
+            <!-- Overlay de Vitória -->
+            <div id="victoryOverlay" class="hidden absolute inset-0 bg-zinc-950/85 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-5 text-center">
+                <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-400 mb-1">Campeão da Rodada</div>
+                <canvas id="winnerShieldCanvas" width="96" height="96" class="my-2 drop-shadow-xl"></canvas>
+                <h2 id="winnerName" class="text-2xl font-black text-white tracking-tight">FLAMENGO</h2>
+                <p id="winnerPct" class="text-xs font-bold text-emerald-400 mt-0.5">75% do território conquistado</p>
+
+                <div id="mvpCard" class="mt-4 w-full max-w-[260px] bg-zinc-900/90 border border-zinc-700/80 rounded-xl p-2.5 flex items-center gap-2.5">
+                    <div id="mvpAvatar" class="w-10 h-10 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-sm font-black text-amber-300 shrink-0 overflow-hidden">
+                        👑
+                    </div>
+                    <div class="text-left min-w-0">
+                        <div class="text-[10px] font-bold uppercase text-amber-400">MVP da Rodada</div>
+                        <div id="mvpName" class="text-xs font-extrabold text-white truncate">@torcedor</div>
+                        <div id="mvpStats" class="text-[10px] text-zinc-400 truncate">0 blocos conquistados</div>
+                    </div>
+                </div>
+
+                <div id="countdownBox" class="mt-4 text-xs font-semibold text-zinc-300">
+                    Próxima rodada em <span id="countdownSec" class="text-amber-400 font-black text-sm">6</span>s...
+                </div>
+
+                <div class="mt-3 flex items-center gap-2">
+                    <button id="btnNextRoundNow" class="btn-game px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg">
+                        Iniciar Agora
+                    </button>
+                    <button id="btnPauseLoopOverlay" class="btn-game px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-bold">
+                        Pausar Loop
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Barra de instrução para a live -->
+        <div class="text-center text-[11px] font-semibold text-zinc-400 bg-zinc-900/60 border border-zinc-800/70 rounded-xl py-1.5 px-2">
+            💬 Comente seu <span class="text-white font-bold">TIME</span> (1 círculo por pessoa) • 🌹 Só <span class="text-rose-400 font-bold">Gifts</span> aumentam força e velocidade!
+        </div>
+
+        <!-- Painel Retrátil de Controle -->
+        <section id="controlPanel" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 shadow-xl space-y-3">
+            <!-- Abas -->
+            <div class="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                <button data-tab="sim" class="tab-btn py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white">🎮 Simulador</button>
+                <button data-tab="rules" class="tab-btn py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white">⚙️ Regras</button>
+                <button data-tab="ws" class="tab-btn py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white">📡 TikTok WS</button>
+            </div>
+
+            <!-- ABA 1: SIMULADOR -->
+            <div id="tab-sim" class="tab-content space-y-2.5">
+                <div class="flex items-center justify-between bg-zinc-950/70 border border-zinc-800 rounded-xl p-2.5">
+                    <div>
+                        <div class="text-xs font-bold text-white">Simular Live Automática</div>
+                        <div class="text-[10px] text-zinc-400">Envia comentários e gifts em ritmo de live</div>
+                    </div>
+                    <button id="btnAutoSim" class="btn-game px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
+                        Ativar
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-zinc-400 mb-1">Testar interação manual em um time:</label>
+                    <select id="simTeamSelect" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-emerald-500">
+                        <!-- Preenchido via JS -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button id="btnSimComment" class="btn-game py-2 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-extrabold shadow">
+                        💬 Comentário
+                    </button>
+                    <button id="btnSimRose" class="btn-game py-2 px-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-extrabold shadow">
+                        🌹 Rosa (+Vel)
+                    </button>
+                    <button id="btnSimBoss" class="btn-game py-2 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[11px] font-black shadow">
+                        👑 Gift Chefe
+                    </button>
+                </div>
+            </div>
+
+            <!-- ABA 2: REGRAS -->
+            <div id="tab-rules" class="tab-content hidden space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-zinc-400 mb-1">Preset de Times Brasileiros</label>
+                    <select id="presetSelect" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white">
+                        <option value="top12">Top 12 Clássicos (3x4 — Recomendado)</option>
+                        <option value="g12bot">G-12 com Botafogo (3x4)</option>
+                        <option value="top8">Top 8 Maiores Torcidas (2x4)</option>
+                        <option value="top4">Clássico 4 Times (2x2)</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <div class="flex justify-between text-xs font-semibold mb-1">
+                            <span>Meta para Vitória (Reinício)</span>
+                            <span id="valWinPct" class="text-emerald-400 font-bold">40%</span>
+                        </div>
+                        <input id="rangeWinPct" type="range" min="20" max="85" step="5" value="40" class="w-full accent-emerald-500">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs font-semibold mb-1">
+                            <span>Velocidade Inicial (Ritmo)</span>
+                            <span id="valBaseSpeed" class="text-emerald-400 font-bold">Calmo (0.40x)</span>
+                        </div>
+                        <input id="rangeBaseSpeed" type="range" min="0.2" max="1.4" step="0.05" value="0.4" class="w-full accent-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <label class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 cursor-pointer">
+                        <span class="text-[11px] font-bold">Loop Auto</span>
+                        <input id="chkAutoLoop" type="checkbox" checked class="accent-emerald-500 w-4 h-4">
+                    </label>
+                    <label class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 cursor-pointer">
+                        <span class="text-[11px] font-bold">Sons (Pop)</span>
+                        <input id="chkSound" type="checkbox" checked class="accent-emerald-500 w-4 h-4">
+                    </label>
+                </div>
+
+                <button id="btnResetRound" class="btn-game w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-extrabold text-white">
+                    🔄 Reiniciar Rodada Agora
+                </button>
+            </div>
+
+            <!-- ABA 3: CONEXÃO TIKTOK WEBSOCKET -->
+            <div id="tab-ws" class="tab-content hidden space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-zinc-300">Status da Ponte:</span>
+                    <span id="wsStatus" class="px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[10px] font-bold">Desconectado</span>
+                </div>
+
+                <div class="flex gap-1.5">
+                    <input id="wsUrlInput" type="text" value="ws://localhost:21213" placeholder="ws://IP:PORTA" class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <button id="btnWsConnect" class="btn-game px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
+                        Conectar
+                    </button>
+                </div>
+
+                <label class="flex items-center justify-between bg-zinc-950/70 border border-zinc-800 rounded-xl px-2.5 py-1.5 cursor-pointer">
+                    <span class="text-[11px] font-semibold text-zinc-300">Reconexão automática (a cada 3s)</span>
+                    <input id="chkWsAutoReconnect" type="checkbox" checked class="accent-emerald-500 w-4 h-4">
+                </label>
+
+                <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-[10px] text-zinc-400 space-y-1">
+                    <div class="font-bold text-zinc-200">Formato JSON aceito via WebSocket:</div>
+                    <pre class="text-[9px] text-emerald-400 overflow-x-auto leading-relaxed">{"type":"comment","user":"joao","text":"flamengo","avatar":"https://..."}
+{"type":"gift","user":"joao","team":"FLA","coins":50,"avatar":"https://..."}</pre>
+                    <p class="text-[10px] text-zinc-500">Compatível com ponte Node.js (`tiktok-live-connector`) ou TikFinity.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. CATÁLOGO DE TIMES BRASILEIROS E PRESETS (CORES DE ALTO CONTRASTE)
+        // =========================================================================
+        const CLUBS = {
+            FLA: { short: 'FLA', name: 'Flamengo',     color: '#dc2626', accent: '#111111', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/orE554NToSkH6nuwofe7Yg_500x500.png', keys: ['fla', 'flamengo', 'mengao', 'mengo', 'crf', 'rubro negro'] },
+            COR: { short: 'COR', name: 'Corinthians',  color: '#18181b', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/tCMSqgXVHROpdCpQhzTo1g_500x500.png', keys: ['cor', 'corinthians', 'timao', 'sccp', 'coringao'] },
+            PAL: { short: 'PAL', name: 'Palmeiras',    color: '#16a34a', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/7spurne-xDt2p6C0imYYNA_500x500.png', keys: ['pal', 'palmeiras', 'verdao', 'sep', 'porco'] },
+            GRE: { short: 'GRE', name: 'Grêmio',       color: '#0ea5e9', accent: '#111111', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Ku-73v_TW9kpex-IEGb0ZA_500x500.png', keys: ['gre', 'gremio', 'imortal', 'tricolor gaucho'] },
+            SAO: { short: 'SAO', name: 'São Paulo',    color: '#ef4444', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/4w2Z97Hf9CSOqICK3a8AxQ_500x500.png', keys: ['sao', 'sao paulo', 'spfc', 'soberano', 'tricolor paulista'] },
+            SAN: { short: 'SAN', name: 'Santos',       color: '#e2e8f0', accent: '#111111', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/VHdNOT6wWOw_vJ38GMjMzg_500x500.png', keys: ['san', 'santos', 'peixe', 'sfc'] },
+            INT: { short: 'INT', name: 'Internacional',color: '#991b1b', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/OWVFKuHrQuf4q2Wk0hEmSA_500x500.png', keys: ['int', 'inter', 'internacional', 'colorado', 'sci'] },
+            CAM: { short: 'CAM', name: 'Atlético-MG',  color: '#52525b', accent: '#facc15', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/q9fhEsgpuyRq58OgmSndcQ_500x500.png', keys: ['cam', 'atletico', 'atletico mg', 'galo'] },
+            CRU: { short: 'CRU', name: 'Cruzeiro',     color: '#1d4ed8', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/Tcv9X__nIh-6wFNJPMwIXQ_500x500.png', keys: ['cru', 'cruzeiro', 'raposa', 'cabuloso'] },
+            VAS: { short: 'VAS', name: 'Vasco',        color: '#334155', accent: '#dc2626', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/hHwT8LwRmYCAGxQ-STLxYA_500x500.png', keys: ['vas', 'vasco', 'vascao', 'gigante da colina', 'crvg'] },
+            BAH: { short: 'BAH', name: 'Bahia',        color: '#2563eb', accent: '#ef4444', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/nIdbR6qIUDyZUBO9vojSPw_500x500.png', keys: ['bah', 'bahia', 'bahea', 'ecb', 'tricolor de aco'] },
+            FLU: { short: 'FLU', name: 'Fluminense',   color: '#881337', accent: '#16a34a', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/fCMxMMDF2AZPU7LzYKSlig_500x500.png', keys: ['flu', 'fluminense', 'fluzao', 'ffc', 'nense'] },
+            BOT: { short: 'BOT', name: 'Botafogo',     color: '#27272a', accent: '#ffffff', logo: 'https://ssl.gstatic.com/onebox/media/sports/logos/optimized/KLDWYp-H8CAOT9H_JgizRg_500x500.png', keys: ['bot', 'botafogo', 'fogao', 'fogo', 'estrela solitaria'] }
+        };
+
+        function buildTeamList(codes) {
+            return codes.map((code, idx) => ({
+                id: idx,
+                ...CLUBS[code]
+            }));
+        }
+
+        // Disposição estratégica 3x4: evita cores parecidas vizinhas e coloca rivais frente a frente
+        const TEAM_PRESETS = {
+            top12:  { cols: 3, rows: 4, list: buildTeamList(['FLA', 'PAL', 'COR', 'GRE', 'SAN', 'SAO', 'INT', 'CAM', 'CRU', 'BAH', 'VAS', 'FLU']) },
+            g12bot: { cols: 3, rows: 4, list: buildTeamList(['FLA', 'PAL', 'COR', 'GRE', 'SAN', 'SAO', 'INT', 'CAM', 'CRU', 'BOT', 'VAS', 'FLU']) },
+            top8:   { cols: 2, rows: 4, list: buildTeamList(['FLA', 'PAL', 'GRE', 'COR', 'INT', 'SAO', 'CAM', 'CRU']) },
+            top4:   { cols: 2, rows: 2, list: buildTeamList(['FLA', 'PAL', 'COR', 'SAO']) }
+        };
+
+        // =========================================================================
+        // 2. MICRO-GRADE (72x96 = 6.912 CAIXINHAS) E ESTADO DO JOGO
+        // =========================================================================
+        const GRID_COLS = 72;
+        const GRID_ROWS = 96;
+        const TOTAL_CELLS = GRID_COLS * GRID_ROWS;
+        const SPATIAL_SIZE = 44;
+
+        // ==== CONFIGURAÇÃO DE EVOLUÇÃO POR DOAÇÃO (2 FASES) ====
+        const MAX_SPEED_MULT = 4.8;   // Teto de velocidade (atingido em ~15-20 moedas)
+        const MAX_RADIUS_MULT = 3.0;  // Teto de tamanho/raio (fase 2, só depois da velocidade máxima)
+
+        let activePreset = TEAM_PRESETS.top12;
+        let teams = JSON.parse(JSON.stringify(activePreset.list));
+        let wins = new Array(teams.length).fill(0);
+        let roundNumber = 1;
+
+        // Parâmetros calibrados para engajamento em live
+        let targetWinPercent = 40;
+        let baseSpeedSetting = 0.40; // Começo bem calmo para dar tempo do chat reagir
+        let autoLoop = true;
+        let soundEnabled = true;
+        let isRoundOver = false;
+        let countdownTimer = null;
+
+        // Estado lógico
+        let grid = new Uint8Array(TOTAL_CELLS);
+        let teamCells = new Array(teams.length).fill(0);
+        let teamCenters = [];
+        const shieldCache = new Map();
+        const realShieldCache = new Map();
+        const avatarCache = new Map();
+        let balls = [];
+        let particles = [];
+        const userTeamMap = new Map();
+
+        // Canvas principal e offscreen (HiDPI)
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const gridCanvas = document.createElement('canvas');
+        const gridCtx = gridCanvas.getContext('2d', { alpha: false });
+
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let canvasW = 360;
+        let canvasH = 480;
+        let cellW = canvasW / GRID_COLS;
+        let cellH = canvasH / GRID_ROWS;
+        let lastFrameTs = 0;
+        let lastStatsUpdate = 0;
+
+        // Sub-stepping de física
+        const PHYSICS_SUB_STEP = 1 / 60;
+        let physicsAccumulator = 0;
+
+        // Áudio leve com controle de cooldown
+        let audioCtx = null;
+        let lastSoundTime = 0;
+        function playPopSound(freq = 280, duration = 0.04, volume = 0.03, force = false) {
+            if (!soundEnabled) return;
+            const now = performance.now();
+            if (!force && now - lastSoundTime < 50) return;
+            lastSoundTime = now;
+
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return;
+                    audioCtx = new AC();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Ignora bloqueio de autoplay
+            }
+        }
+
+        // =========================================================================
+        // 3. ESCUDOS REAIS (COM FALLBACK VETORIAL OFFSCREEN)
+        // =========================================================================
+        function preloadRealShields() {
+            Object.keys(CLUBS).forEach(code => getRealShield(code));
+        }
+
+        function getRealShield(shortCode) {
+            if (realShieldCache.has(shortCode)) return realShieldCache.get(shortCode);
+            const club = CLUBS[shortCode];
+            if (!club || !club.logo) return null;
+
+            const img = new Image();
+            img.decoding = 'async';
+            const entry = { img, loaded: false, failed: false };
+            img.onload = () => { entry.loaded = true; };
+            img.onerror = () => { entry.failed = true; };
+            img.src = club.logo;
+            realShieldCache.set(shortCode, entry);
+            return entry;
+        }
+
+        function getShieldDrawable(shortCode) {
+            const real = getRealShield(shortCode);
+            if (real && real.loaded && !real.failed) {
+                return real.img;
+            }
+            return createShieldCanvas(shortCode);
+        }
+
+        function drawStar(c, cx, cy, spikes, outerR, innerR, color) {
+            let rot = Math.PI / 2 * 3;
+            const step = Math.PI / spikes;
+            c.beginPath();
+            c.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                c.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                c.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            c.closePath();
+            c.fillStyle = color;
+            c.fill();
+        }
+
+        function createShieldCanvas(shortCode) {
+            if (shieldCache.has(shortCode)) return shieldCache.get(shortCode);
+            const size = 96;
+            const sc = document.createElement('canvas');
+            sc.width = size;
+            sc.height = size;
+            const g = sc.getContext('2d');
+            g.scale(size / 72, size / 72);
+            const cx = 36;
+            const cy = 36;
+
+            const drawClassicShieldPath = () => {
+                g.beginPath();
+                g.moveTo(12, 10);
+                g.lineTo(60, 10);
+                g.lineTo(60, 34);
+                g.quadraticCurveTo(60, 56, cx, 64);
+                g.quadraticCurveTo(12, 56, 12, 34);
+                g.closePath();
+            };
+
+            const drawCirclePath = (r = 27) => {
+                g.beginPath();
+                g.arc(cx, cy, r, 0, Math.PI * 2);
+                g.closePath();
+            };
+
+            g.save();
+            g.shadowColor = 'rgba(0, 0, 0, 0.55)';
+            g.shadowBlur = 5;
+            g.shadowOffsetY = 2;
+
+            switch (shortCode) {
+                case 'FLA':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#111111';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawClassicShieldPath();
+                    g.clip();
+                    for (let y = 10; y < 72; y += 12) {
+                        g.fillStyle = '#dc2626';
+                        g.fillRect(10, y, 52, 6);
+                    }
+                    g.fillStyle = '#dc2626';
+                    g.fillRect(12, 10, 24, 22);
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 9px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('CRF', 24, 21);
+                    g.restore();
+                    drawClassicShieldPath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    break;
+
+                case 'COR':
+                    drawCirclePath(27);
+                    g.fillStyle = '#ffffff';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.lineWidth = 4;
+                    g.strokeStyle = '#111111';
+                    g.stroke();
+                    g.strokeStyle = '#dc2626';
+                    g.lineWidth = 3;
+                    g.beginPath();
+                    g.moveTo(20, 20); g.lineTo(52, 52);
+                    g.moveTo(52, 20); g.lineTo(20, 52);
+                    g.stroke();
+                    drawCirclePath(16);
+                    g.fillStyle = '#111111';
+                    g.fill();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 10px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('SCCP', cx, cy);
+                    break;
+
+                case 'PAL':
+                    drawCirclePath(27);
+                    g.fillStyle = '#15803d';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    drawCirclePath(18);
+                    g.lineWidth = 2;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 18px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('P', cx, cy + 1);
+                    drawStar(g, cx, 13, 5, 4, 2, '#facc15');
+                    break;
+
+                case 'GRE':
+                    drawCirclePath(27);
+                    g.fillStyle = '#0ea5e9';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawCirclePath(27);
+                    g.clip();
+                    g.fillStyle = '#ffffff';
+                    g.fillRect(0, 24, 72, 24);
+                    g.fillStyle = '#111111';
+                    g.fillRect(0, 28, 72, 16);
+                    g.restore();
+                    drawCirclePath(27);
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 10px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('GRÊMIO', cx, cy);
+                    break;
+
+                case 'SAO':
+                    g.beginPath();
+                    g.moveTo(12, 12);
+                    g.lineTo(60, 12);
+                    g.lineTo(60, 32);
+                    g.lineTo(cx, 64);
+                    g.lineTo(12, 32);
+                    g.closePath();
+                    g.fillStyle = '#ffffff';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    g.clip();
+                    g.fillStyle = '#111111';
+                    g.fillRect(12, 12, 48, 17);
+                    g.fillStyle = '#dc2626';
+                    g.fillRect(12, 32, 16, 36);
+                    g.fillStyle = '#111111';
+                    g.fillRect(44, 32, 16, 36);
+                    g.restore();
+                    g.beginPath();
+                    g.moveTo(12, 12); g.lineTo(60, 12); g.lineTo(60, 32); g.lineTo(cx, 64); g.lineTo(12, 32); g.closePath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 10px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('SPFC', cx, 21);
+                    break;
+
+                case 'SAN':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#ffffff';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawClassicShieldPath();
+                    g.clip();
+                    for (let x = 14; x < 58; x += 10) {
+                        g.fillStyle = '#111111';
+                        g.fillRect(x, 34, 5, 34);
+                    }
+                    g.fillStyle = '#111111';
+                    g.fillRect(12, 26, 48, 11);
+                    g.restore();
+                    drawClassicShieldPath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#111111';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 9px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('S.F.C.', cx, 32);
+                    drawStar(g, cx, 18, 5, 5, 2.5, '#eab308');
+                    break;
+
+                case 'INT':
+                    drawCirclePath(27);
+                    g.fillStyle = '#dc2626';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.lineWidth = 3.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    drawCirclePath(21);
+                    g.lineWidth = 1.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 14px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('SCI', cx, cy + 1);
+                    break;
+
+                case 'CAM':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#ffffff';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawClassicShieldPath();
+                    g.clip();
+                    for (let x = 12; x < 60; x += 12) {
+                        g.fillStyle = '#111111';
+                        g.fillRect(x, 26, 6, 44);
+                    }
+                    g.fillStyle = '#111111';
+                    g.fillRect(12, 10, 48, 17);
+                    g.restore();
+                    drawClassicShieldPath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 10px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('CAM', cx, 19);
+                    drawStar(g, cx, 7, 5, 5, 2.2, '#facc15');
+                    break;
+
+                case 'CRU':
+                    drawCirclePath(27);
+                    g.fillStyle = '#1d4ed8';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    drawStar(g, cx, 21, 5, 4.5, 2, '#ffffff');
+                    drawStar(g, cx, 50, 5, 5, 2.2, '#ffffff');
+                    drawStar(g, 24, 34, 5, 4.5, 2, '#ffffff');
+                    drawStar(g, 48, 32, 5, 4.5, 2, '#ffffff');
+                    drawStar(g, 41, 41, 5, 3, 1.4, '#ffffff');
+                    break;
+
+                case 'VAS':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#111111';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawClassicShieldPath();
+                    g.clip();
+                    g.strokeStyle = '#ffffff';
+                    g.lineWidth = 14;
+                    g.beginPath();
+                    g.moveTo(8, 58);
+                    g.lineTo(64, 12);
+                    g.stroke();
+                    g.restore();
+                    drawClassicShieldPath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#dc2626';
+                    g.fillRect(cx - 3, cy - 10, 6, 20);
+                    g.fillRect(cx - 10, cy - 3, 20, 6);
+                    break;
+
+                case 'BAH':
+                    drawCirclePath(27);
+                    g.fillStyle = '#ffffff';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawCirclePath(27);
+                    g.clip();
+                    g.fillStyle = '#2563eb';
+                    g.fillRect(0, 0, 72, 28);
+                    g.fillStyle = '#dc2626';
+                    g.fillRect(0, 44, 72, 28);
+                    g.restore();
+                    drawCirclePath(27);
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#1d4ed8';
+                    g.font = '900 11px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('ECB', cx, cy);
+                    break;
+
+                case 'FLU':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#881337';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    g.save();
+                    drawClassicShieldPath();
+                    g.clip();
+                    g.fillStyle = '#15803d';
+                    g.fillRect(10, 36, 52, 36);
+                    g.fillStyle = '#ffffff';
+                    g.fillRect(10, 31, 52, 8);
+                    g.restore();
+                    drawClassicShieldPath();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 11px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText('FFC', cx, 23);
+                    break;
+
+                case 'BOT':
+                    drawClassicShieldPath();
+                    g.fillStyle = '#111111';
+                    g.fill();
+                    g.shadowColor = 'transparent';
+                    drawClassicShieldPath();
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    drawStar(g, cx, cy, 5, 14, 5.5, '#ffffff');
+                    break;
+
+                default:
+                    drawCirclePath(25);
+                    g.fillStyle = '#27272a';
+                    g.fill();
+                    g.lineWidth = 2.5;
+                    g.strokeStyle = '#ffffff';
+                    g.stroke();
+                    g.fillStyle = '#ffffff';
+                    g.font = '900 11px Inter, sans-serif';
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillText(shortCode, cx, cy);
+            }
+            g.restore();
+
+            shieldCache.set(shortCode, sc);
+            return sc;
+        }
+
+        // =========================================================================
+        // 4. REDIMENSIONAMENTO (HiDPI) E DESENHO DA MICRO-GRADE
+        // =========================================================================
+        function resizeCanvas() {
+            const wrapper = document.getElementById('arenaWrapper');
+            const rect = wrapper.getBoundingClientRect();
+            const newW = Math.max(240, Math.floor(rect.width));
+            const newH = Math.max(320, Math.floor(rect.height));
+
+            const scaleX = newW / canvasW;
+            const scaleY = newH / canvasH;
+
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvasW = newW;
+            canvasH = newH;
+
+            canvas.width = Math.floor(canvasW * dpr);
+            canvas.height = Math.floor(canvasH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            gridCanvas.width = Math.floor(canvasW * dpr);
+            gridCanvas.height = Math.floor(canvasH * dpr);
+            gridCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            cellW = canvasW / GRID_COLS;
+            cellH = canvasH / GRID_ROWS;
+
+            balls.forEach(b => {
+                b.x *= scaleX;
+                b.y *= scaleY;
+            });
+
+            updateTeamCenters();
+            redrawFullGrid();
+        }
+
+        function drawCell(c, r, teamId) {
+            const x = c * cellW;
+            const y = r * cellH;
+            gridCtx.fillStyle = teams[teamId].color;
+            // Micro-pixel limpo sem grade escura pesada, dando efeito visual fluido e leve
+            gridCtx.fillRect(x, y, cellW + 0.6, cellH + 0.6);
+        }
+
+        function redrawFullGrid() {
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    drawCell(c, r, grid[r * GRID_COLS + c]);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 5. INICIALIZAÇÃO DE RODADA E CENTROS DOS TERRITÓRIOS
+        // =========================================================================
+        function initRound() {
+            isRoundOver = false;
+            clearInterval(countdownTimer);
+            document.getElementById('victoryOverlay').classList.add('hidden');
+            document.getElementById('roundBadge').textContent = `Rodada #${roundNumber}`;
+            document.getElementById('metaBadge').textContent = `Meta: ${targetWinPercent}%`;
+
+            balls = [];
+            particles = [];
+            teamCells = new Array(teams.length).fill(0);
+            teamCenters = teams.map(() => ({ x: canvasW / 2, y: canvasH / 2 }));
+
+            const zoneCols = activePreset.cols;
+            const zoneRows = activePreset.rows;
+            const cellsPerZoneC = GRID_COLS / zoneCols;
+            const cellsPerZoneR = GRID_ROWS / zoneRows;
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                const zR = Math.min(zoneRows - 1, Math.floor(r / cellsPerZoneR));
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const zC = Math.min(zoneCols - 1, Math.floor(c / cellsPerZoneC));
+                    const tId = zR * zoneCols + zC;
+                    grid[r * GRID_COLS + c] = tId;
+                    teamCells[tId]++;
+                }
+            }
+
+            updateTeamCenters();
+            redrawFullGrid();
+            buildScoreboardDOM();
+
+            // Começa com 1 bolinha guardiã (bot) bem lenta por time para manter a tela viva sem eliminar ninguém cedo
+            teams.forEach((team) => {
+                spawnOrBoostBall(team.id, team.short, null, 0, true);
+            });
+
+            updateUIStats(true);
+        }
+
+        function updateTeamCenters() {
+            const sumX = new Float64Array(teams.length);
+            const sumY = new Float64Array(teams.length);
+            const count = new Uint32Array(teams.length);
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                const cy = (r + 0.5) * cellH;
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const tId = grid[r * GRID_COLS + c];
+                    sumX[tId] += (c + 0.5) * cellW;
+                    sumY[tId] += cy;
+                    count[tId]++;
+                }
+            }
+
+            for (let i = 0; i < teams.length; i++) {
+                if (count[i] > 0) {
+                    const cx = sumX[i] / count[i];
+                    const cy = sumY[i] / count[i];
+                    const cc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(cx / cellW)));
+                    const cr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(cy / cellH)));
+
+                    if (grid[cr * GRID_COLS + cc] === i) {
+                        teamCenters[i] = { x: cx, y: cy };
+                    } else {
+                        const snapped = findNearestOwnedPoint(i, cx, cy);
+                        if (snapped) teamCenters[i] = snapped;
+                    }
+                }
+            }
+        }
+
+        function findNearestOwnedPoint(teamId, refX, refY) {
+            let bestDist = Infinity;
+            let bestC = -1;
+            let bestR = -1;
+            for (let r = 0; r < GRID_ROWS; r++) {
+                const cy = (r + 0.5) * cellH;
+                for (let c = 0; c < GRID_COLS; c++) {
+                    if (grid[r * GRID_COLS + c] === teamId) {
+                        const cx = (c + 0.5) * cellW;
+                        const d = (cx - refX) * (cx - refX) + (cy - refY) * (cy - refY);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestC = c;
+                            bestR = r;
+                        }
+                    }
+                }
+            }
+            if (bestC === -1) return null;
+            return {
+                x: (bestC + 0.5) * cellW,
+                y: (bestR + 0.5) * cellH
+            };
+        }
+
+        // =========================================================================
+        // 6. BOLINHAS (TORCEDORES), AVATARES E CURVA DE ENGAJAMENTO
+        // =========================================================================
+        function getAvatarImage(url) {
+            if (!url) return null;
+            if (avatarCache.has(url)) return avatarCache.get(url);
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = url;
+            const entry = { img, loaded: false, url };
+            img.onload = () => { entry.loaded = true; };
+            img.onerror = () => { entry.loaded = false; };
+            avatarCache.set(url, entry);
+            return entry;
+        }
+
+        function normalizeBallSpeed(ball) {
+            // Bots iniciais são mais lentos (0.72x) para que o avanço real dependa do chat e dos gifts
+            const roleFactor = ball.isBot ? 0.72 : 1.0;
+            const targetSpd = Math.max(0.28, baseSpeedSetting * 1.35 * roleFactor * ball.speedMult);
+            const curSpd = Math.hypot(ball.vx, ball.vy) || 1;
+            ball.vx = (ball.vx / curSpd) * targetSpd;
+            ball.vy = (ball.vy / curSpd) * targetSpd;
+        }
+
+        function spawnOrBoostBall(teamId, username, avatarUrl = null, giftCoins = 0, isInitial = false) {
+            if (isRoundOver) return;
+
+            const cleanUser = (username || 'torcedor').replace(/^@/, '').slice(0, 14);
+
+            // Regra estrita: cada usuário só pode ter 1 único círculo ativo na arena inteira
+            if (!isInitial) {
+                const existing = balls.find(b => !b.isBot && b.username.toLowerCase() === cleanUser.toLowerCase());
+                if (existing) {
+                    if (avatarUrl && !existing.avatar) existing.avatar = getAvatarImage(avatarUrl);
+                    // Só aumenta velocidade, tamanho e força se houver doação (gift)
+                    if (giftCoins > 0) {
+                        applyPowerUp(existing, giftCoins, false);
+                    } else {
+                        showToast(`🔒 @${existing.username} já está no ${teams[existing.teamId].short} (doe para turbinar!)`);
+                    }
+                    return;
+                }
+            }
+
+            if (teamCells[teamId] <= 0) return;
+
+            if (!isInitial) {
+                userTeamMap.set(cleanUser.toLowerCase(), teamId);
+            }
+
+            const center = teamCenters[teamId] || { x: canvasW / 2, y: canvasH / 2 };
+            const spawnPt = findNearestOwnedPoint(teamId, center.x, center.y);
+            if (!spawnPt) return;
+
+            let spawnX = spawnPt.x;
+            let spawnY = spawnPt.y;
+            const jitterX = spawnX + (Math.random() - 0.5) * cellW * 3.5;
+            const jitterY = spawnY + (Math.random() - 0.5) * cellH * 3.5;
+            const jc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(jitterX / cellW)));
+            const jr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(jitterY / cellH)));
+            if (grid[jr * GRID_COLS + jc] === teamId) {
+                spawnX = jitterX;
+                spawnY = jitterY;
+            }
+
+            const angle = Math.random() * Math.PI * 2;
+            const baseR = teams.length >= 12 ? 8.5 : (teams.length >= 8 ? 10 : 11.5);
+
+            const ball = {
+                teamId,
+                username: cleanUser,
+                initials: cleanUser.slice(0, 2).toUpperCase(),
+                avatar: getAvatarImage(avatarUrl),
+                isBot: isInitial,
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(angle),
+                vy: Math.sin(angle),
+                baseRadius: baseR,
+                radius: isInitial ? baseR * 0.92 : baseR,
+                speedMult: 1.0,
+                power: isInitial ? 1 : 2, // Força base (blocos conquistados por impacto)
+                giftsTotal: 0,
+                blocksClaimed: 0,
+                bossTimer: 0,
+                createdAt: Date.now()
+            };
+
+            normalizeBallSpeed(ball);
+            balls.push(ball);
+
+            if (!isInitial) {
+                if (giftCoins > 0) {
+                    applyPowerUp(ball, giftCoins, true);
+                } else {
+                    showToast(`⚽ @${cleanUser} validou seu círculo no ${teams[teamId].short}!`);
+                    playPopSound(340, 0.04, 0.03);
+                }
+            }
+        }
+
+        function applyPowerUp(ball, giftCoins, isNew) {
+            // Comentário nunca aumenta velocidade nem força; apenas doações (gifts)
+            if (giftCoins <= 0) return;
+
+            ball.giftsTotal += giftCoins;
+
+            // FASE 1: Velocidade primeiro — todo ganho vai para a velocidade até atingir MAX_SPEED_MULT
+            if (ball.speedMult < MAX_SPEED_MULT) {
+                const newSpeed = Math.min(MAX_SPEED_MULT, 1.0 + ball.giftsTotal * 0.22);
+                ball.speedMult = newSpeed;
+                normalizeBallSpeed(ball);
+
+                if (ball.speedMult < MAX_SPEED_MULT) {
+                    // Ainda na fase 1: só velocidade
+                    showToast(`🚀 @${ball.username} velocidade ${(ball.speedMult * 100).toFixed(0)}%`);
+                    playPopSound(480, 0.07, 0.05);
+                    return;
+                }
+                // Acabou de atingir o teto de velocidade → cai na fase 2
+            }
+
+            // FASE 2: Só após a velocidade máxima, novas moedas aumentam tamanho e força de conquista
+            const tierScale = Math.log10(1 + ball.giftsTotal);
+            ball.radius = Math.min(ball.baseRadius * MAX_RADIUS_MULT, ball.baseRadius + tierScale * 2.5);
+            ball.power = Math.min(10, 2 + Math.ceil(tierScale * 1.5));
+
+            if (giftCoins >= 50) {
+                ball.bossTimer = 270; // ~4.5s de aura dourada (+2 de força extra)
+                showToast(`👑 MODO CHEFE! @${ball.username} (${teams[ball.teamId].short} • Força ${ball.power + 2})`);
+                playPopSound(580, 0.12, 0.07, true);
+            } else {
+                showToast(`🌹 @${ball.username} doou +${giftCoins} (Tamanho ${(ball.radius / ball.baseRadius).toFixed(1)}x • Força ${ball.power})`);
+                playPopSound(480, 0.07, 0.05);
+            }
+        }
+
+        function spawnParticles(x, y, color) {
+            if (particles.length > 60) return;
+            for (let i = 0; i < 3; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = 0.7 + Math.random() * 1.3;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(a) * s,
+                    vy: Math.sin(a) * s,
+                    color,
+                    life: 1.0
+                });
+            }
+        }
+
+        // =========================================================================
+        // 7. FÍSICA (DELTA-TIME, COLISÕES O(N) E TORCEDOR PRESO À PRÓPRIA CAIXA)
+        // =========================================================================
+        function updatePhysics(dt) {
+            if (isRoundOver) return;
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                const b = balls[i];
+
+                if (teamCells[b.teamId] <= 0) {
+                    balls.splice(i, 1);
+                    continue;
+                }
+
+                if (b.bossTimer > 0) b.bossTimer = Math.max(0, b.bossTimer - dt);
+
+                // Garante que o torcedor nunca fique separado da caixa do próprio time
+                const curC = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(b.x / cellW)));
+                const curR = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(b.y / cellH)));
+                if (grid[curR * GRID_COLS + curC] !== b.teamId) {
+                    const safePos = findNearestOwnedPoint(b.teamId, b.x, b.y);
+                    if (safePos) {
+                        b.x = safePos.x;
+                        b.y = safePos.y;
+                    }
+                }
+
+                let nextX = b.x + b.vx * dt;
+                let nextY = b.y + b.vy * dt;
+
+                // Colisão com as bordas da arena
+                if (nextX - b.radius < 0) {
+                    nextX = b.radius;
+                    b.vx = Math.abs(b.vx);
+                } else if (nextX + b.radius > canvasW) {
+                    nextX = canvasW - b.radius;
+                    b.vx = -Math.abs(b.vx);
+                }
+
+                if (nextY - b.radius < 0) {
+                    nextY = b.radius;
+                    b.vy = Math.abs(b.vy);
+                } else if (nextY + b.radius > canvasH) {
+                    nextY = canvasH - b.radius;
+                    b.vy = -Math.abs(b.vy);
+                }
+
+                // Verifica colisão com micro-caixinhas inimigas na fronteira
+                const minC = Math.max(0, Math.floor((nextX - b.radius) / cellW));
+                const maxC = Math.min(GRID_COLS - 1, Math.floor((nextX + b.radius) / cellW));
+                const minR = Math.max(0, Math.floor((nextY - b.radius) / cellH));
+                const maxR = Math.min(GRID_ROWS - 1, Math.floor((nextY + b.radius) / cellH));
+
+                let hitEnemy = false;
+                let bounceX = false;
+                let bounceY = false;
+                let conqueredThisStep = 0;
+
+                // Força do círculo baseada exclusivamente no total doado pelo usuário (+2 no Modo Chefe)
+                const maxConquerPerHit = (b.power || 1) + (b.bossTimer > 0 ? 2 : 0);
+
+                for (let r = minR; r <= maxR; r++) {
+                    for (let c = minC; c <= maxC; c++) {
+                        const idx = r * GRID_COLS + c;
+                        const owner = grid[idx];
+                        if (owner !== b.teamId) {
+                            const cellCenterX = (c + 0.5) * cellW;
+                            const cellCenterY = (r + 0.5) * cellH;
+                            const distSq = (nextX - cellCenterX) ** 2 + (nextY - cellCenterY) ** 2;
+                            const reach = b.radius + Math.max(cellW, cellH) * 0.65;
+
+                            if (distSq <= reach * reach) {
+                                teamCells[owner]--;
+                                teamCells[b.teamId]++;
+                                grid[idx] = b.teamId;
+                                b.blocksClaimed++;
+                                conqueredThisStep++;
+                                drawCell(c, r, b.teamId);
+
+                                if (conqueredThisStep === 1) {
+                                    spawnParticles(cellCenterX, cellCenterY, teams[b.teamId].color);
+                                }
+
+                                if (Math.abs(b.x - cellCenterX) > Math.abs(b.y - cellCenterY)) {
+                                    bounceX = true;
+                                } else {
+                                    bounceY = true;
+                                }
+
+                                hitEnemy = true;
+                                if (conqueredThisStep >= maxConquerPerHit) break;
+                            }
+                        }
+                    }
+                    if (conqueredThisStep >= maxConquerPerHit) break;
+                }
+
+                // Reflexão natural por eixo, mantendo o centro da bolinha dentro do território próprio
+                const testXC = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(nextX / cellW)));
+                const testXR = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(b.y / cellH)));
+                const canMoveX = grid[testXR * GRID_COLS + testXC] === b.teamId;
+
+                const testYC = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(b.x / cellW)));
+                const testYR = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(nextY / cellH)));
+                const canMoveY = grid[testYR * GRID_COLS + testYC] === b.teamId;
+
+                if (canMoveX) {
+                    b.x = nextX;
+                } else {
+                    bounceX = true;
+                    hitEnemy = true;
+                }
+
+                if (canMoveY) {
+                    b.y = nextY;
+                } else {
+                    bounceY = true;
+                    hitEnemy = true;
+                }
+
+                if (hitEnemy) {
+                    if (bounceX) b.vx = -b.vx;
+                    if (bounceY) b.vy = -b.vy;
+                    const jitter = (Math.random() - 0.5) * 0.16;
+                    const ang = Math.atan2(b.vy, b.vx) + jitter;
+                    const spd = Math.hypot(b.vx, b.vy);
+                    b.vx = Math.cos(ang) * spd;
+                    b.vy = Math.sin(ang) * spd;
+
+                    playPopSound(210 + b.teamId * 18, 0.03, 0.02);
+                    checkVictory();
+                }
+            }
+
+            // Colisão elástica otimizada com Spatial Hash Grid
+            resolveBallCollisions();
+
+            // Atualiza partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= 0.06 * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function resolvePairCollision(b1, b2) {
+            const dx = b2.x - b1.x;
+            const dy = b2.y - b1.y;
+            const minDist = b1.radius + b2.radius;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq);
+                let nx, ny;
+                if (dist > 0.001) {
+                    nx = dx / dist;
+                    ny = dy / dist;
+                } else {
+                    const randA = Math.random() * Math.PI * 2;
+                    nx = Math.cos(randA);
+                    ny = Math.sin(randA);
+                }
+
+                const overlap = (minDist - dist) * 0.52;
+
+                const b1NewX = Math.max(b1.radius, Math.min(canvasW - b1.radius, b1.x - nx * overlap));
+                const b1NewY = Math.max(b1.radius, Math.min(canvasH - b1.radius, b1.y - ny * overlap));
+                const c1 = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(b1NewX / cellW)));
+                const r1 = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(b1NewY / cellH)));
+                if (grid[r1 * GRID_COLS + c1] === b1.teamId) {
+                    b1.x = b1NewX;
+                    b1.y = b1NewY;
+                }
+
+                const b2NewX = Math.max(b2.radius, Math.min(canvasW - b2.radius, b2.x + nx * overlap));
+                const b2NewY = Math.max(b2.radius, Math.min(canvasH - b2.radius, b2.y + ny * overlap));
+                const c2 = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(b2NewX / cellW)));
+                const r2 = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(b2NewY / cellH)));
+                if (grid[r2 * GRID_COLS + c2] === b2.teamId) {
+                    b2.x = b2NewX;
+                    b2.y = b2NewY;
+                }
+
+                const dvx = b2.vx - b1.vx;
+                const dvy = b2.vy - b1.vy;
+                const velAlongNormal = dvx * nx + dvy * ny;
+
+                if (velAlongNormal < 0) {
+                    const m1 = b1.radius * b1.radius;
+                    const m2 = b2.radius * b2.radius;
+                    const impulse = (-2 * velAlongNormal) / (1 / m1 + 1 / m2);
+
+                    b1.vx -= (impulse / m1) * nx;
+                    b1.vy -= (impulse / m1) * ny;
+                    b2.vx += (impulse / m2) * nx;
+                    b2.vy += (impulse / m2) * ny;
+
+                    normalizeBallSpeed(b1);
+                    normalizeBallSpeed(b2);
+                }
+            }
+        }
+
+        function resolveBallCollisions() {
+            const len = balls.length;
+            if (len < 2) return;
+
+            const cols = Math.max(1, Math.ceil(canvasW / SPATIAL_SIZE));
+            const rows = Math.max(1, Math.ceil(canvasH / SPATIAL_SIZE));
+            const buckets = new Array(cols * rows);
+
+            for (let i = 0; i < len; i++) {
+                const b = balls[i];
+                const sc = Math.max(0, Math.min(cols - 1, Math.floor(b.x / SPATIAL_SIZE)));
+                const sr = Math.max(0, Math.min(rows - 1, Math.floor(b.y / SPATIAL_SIZE)));
+                const key = sr * cols + sc;
+                if (!buckets[key]) buckets[key] = [i];
+                else buckets[key].push(i);
+            }
+
+            for (let i = 0; i < len; i++) {
+                const b1 = balls[i];
+                const sc = Math.max(0, Math.min(cols - 1, Math.floor(b1.x / SPATIAL_SIZE)));
+                const sr = Math.max(0, Math.min(rows - 1, Math.floor(b1.y / SPATIAL_SIZE)));
+
+                for (let nr = Math.max(0, sr - 1); nr <= Math.min(rows - 1, sr + 1); nr++) {
+                    for (let nc = Math.max(0, sc - 1); nc <= Math.min(cols - 1, sc + 1); nc++) {
+                        const bucket = buckets[nr * cols + nc];
+                        if (!bucket) continue;
+                        for (let k = 0; k < bucket.length; k++) {
+                            const j = bucket[k];
+                            if (j > i) {
+                                resolvePairCollision(b1, balls[j]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function renderFrame() {
+            // 1. Grade de territórios
+            ctx.drawImage(gridCanvas, 0, 0, canvasW, canvasH);
+
+            // 2. Escudos reais dos times centralizados nas respectivas casas
+            ctx.save();
+            ctx.font = '900 9px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            teams.forEach((t, idx) => {
+                if (teamCells[idx] >= 12 && teamCenters[idx]) {
+                    const pct = Math.round((teamCells[idx] / TOTAL_CELLS) * 100);
+                    const cx = teamCenters[idx].x;
+                    const cy = teamCenters[idx].y;
+                    const shieldSize = Math.max(20, Math.min(54, 21 + Math.sqrt(pct) * 3.5));
+                    const shieldImg = getShieldDrawable(t.short);
+
+                    ctx.save();
+                    ctx.globalAlpha = 0.94;
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+                    ctx.shadowBlur = 6;
+                    ctx.shadowOffsetY = 2;
+                    ctx.drawImage(shieldImg, cx - shieldSize / 2, cy - shieldSize / 2 - 4, shieldSize, shieldSize);
+                    ctx.restore();
+
+                    const labelY = cy + shieldSize / 2 - 2;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+                    ctx.fillText(`${pct}%`, cx + 1, labelY + 1);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(`${pct}%`, cx, labelY);
+                }
+            });
+            ctx.restore();
+
+            // 3. Partículas
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+            }
+            ctx.globalAlpha = 1;
+
+            // 4. Bolinhas dos torcedores
+            for (let i = 0; i < balls.length; i++) {
+                const b = balls[i];
+                const team = teams[b.teamId];
+
+                ctx.save();
+                if (b.bossTimer > 0) {
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.radius + 4, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+                    ctx.fill();
+                }
+
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#18181b';
+                ctx.fill();
+
+                if (b.avatar && b.avatar.loaded) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.radius - 1.4, 0, Math.PI * 2);
+                    ctx.clip();
+                    ctx.drawImage(b.avatar.img, b.x - b.radius, b.y - b.radius, b.radius * 2, b.radius * 2);
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = team.color;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.radius - 1.4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = team.short === 'SAN' ? '#111111' : '#ffffff';
+                    ctx.font = `900 ${Math.max(7, Math.floor(b.radius * 0.85))}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(b.initials, b.x, b.y + 0.5);
+                }
+
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.lineWidth = b.bossTimer > 0 ? 2.5 : (b.isBot ? 1.4 : 2.0);
+                ctx.strokeStyle = b.bossTimer > 0 ? '#facc15' : (b.isBot ? 'rgba(255,255,255,0.65)' : '#ffffff');
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // =========================================================================
+        // 8. VITÓRIA, LOOP AUTOMÁTICO E PLACAR
+        // =========================================================================
+        function checkVictory() {
+            if (isRoundOver) return;
+            for (let i = 0; i < teams.length; i++) {
+                const pct = (teamCells[i] / TOTAL_CELLS) * 100;
+                if (pct >= targetWinPercent) {
+                    triggerVictory(i, Math.round(pct));
+                    return;
+                }
+            }
+        }
+
+        function triggerVictory(winnerId, pct) {
+            isRoundOver = true;
+            wins[winnerId]++;
+            updateUIStats(true);
+
+            const winner = teams[winnerId];
+            document.getElementById('winnerName').textContent = winner.name.toUpperCase();
+            document.getElementById('winnerPct').textContent = `${pct}% do território conquistado`;
+
+            const wCanvas = document.getElementById('winnerShieldCanvas');
+            const wCtx = wCanvas.getContext('2d');
+            wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
+            const shield = getShieldDrawable(winner.short);
+            wCtx.drawImage(shield, 6, 6, 84, 84);
+
+            const winnerBalls = balls.filter(b => b.teamId === winnerId && !b.isBot);
+            winnerBalls.sort((a, b) => (b.giftsTotal * 10 + b.blocksClaimed) - (a.giftsTotal * 10 + a.blocksClaimed));
+            const mvp = winnerBalls[0];
+            const mvpAvatarEl = document.getElementById('mvpAvatar');
+
+            if (mvp) {
+                document.getElementById('mvpName').textContent = `@${mvp.username}`;
+                document.getElementById('mvpStats').textContent = `${mvp.blocksClaimed} blocos • ${mvp.giftsTotal} moedas`;
+                if (mvp.avatar && mvp.avatar.loaded) {
+                    mvpAvatarEl.innerHTML = `<img src="${mvp.avatar.url}" alt="MVP" class="w-full h-full object-cover">`;
+                } else {
+                    mvpAvatarEl.textContent = mvp.initials;
+                }
+            } else {
+                document.getElementById('mvpName').textContent = winner.name;
+                document.getElementById('mvpStats').textContent = 'Vitória coletiva da torcida';
+                mvpAvatarEl.textContent = '👑';
+            }
+
+            document.getElementById('victoryOverlay').classList.remove('hidden');
+            playPopSound(523, 0.15, 0.08, true);
+            setTimeout(() => playPopSound(659, 0.2, 0.08, true), 140);
+
+            const countdownBox = document.getElementById('countdownBox');
+            const countdownSec = document.getElementById('countdownSec');
+            if (autoLoop) {
+                let sec = 6;
+                countdownBox.classList.remove('hidden');
+                countdownSec.textContent = sec;
+                clearInterval(countdownTimer);
+                countdownTimer = setInterval(() => {
+                    sec--;
+                    countdownSec.textContent = sec;
+                    if (sec <= 0) {
+                        clearInterval(countdownTimer);
+                        roundNumber++;
+                        initRound();
+                    }
+                }, 1000);
+            } else {
+                countdownBox.classList.add('hidden');
+            }
+        }
+
+        function buildScoreboardDOM() {
+            const sb = document.getElementById('scoreboard');
+            sb.className = teams.length === 4
+                ? 'grid grid-cols-2 gap-1.5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-1.5'
+                : 'grid grid-cols-4 gap-1 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-1.5';
+
+            sb.innerHTML = teams.map((t, idx) => `
+                <div id="sb-item-${idx}" class="flex items-center justify-between bg-zinc-950/80 border border-zinc-800/90 rounded-lg px-1.5 py-1 transition-opacity">
+                    <div class="flex items-center gap-1 min-w-0">
+                        <img src="${t.logo}" alt="${t.short}" class="w-3.5 h-3.5 object-contain shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+                        <span class="w-2 h-2 rounded-full shrink-0 hidden" style="background:${t.color}; border:1px solid rgba(255,255,255,0.4)"></span>
+                        <span id="sb-short-${idx}" class="text-[10px] font-black text-white truncate">${t.short}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span id="sb-pct-${idx}" class="text-[10px] font-bold text-zinc-300">0%</span>
+                        <span id="sb-win-${idx}" class="text-[9px] font-extrabold text-amber-400">${wins[idx] > 0 ? '🏆' + wins[idx] : ''}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            const sel = document.getElementById('simTeamSelect');
+            sel.innerHTML = teams.map((t, idx) => `<option value="${idx}">${t.short} — ${t.name}</option>`).join('');
+        }
+
+        function updateUIStats(force) {
+            const playersBadge = document.getElementById('playersBadge');
+            if (playersBadge) playersBadge.textContent = `👥 ${balls.length}`;
+
+            for (let i = 0; i < teams.length; i++) {
+                const pct = Math.round((teamCells[i] / TOTAL_CELLS) * 100);
+                const elPct = document.getElementById(`sb-pct-${i}`);
+                const elItem = document.getElementById(`sb-item-${i}`);
+                const elShort = document.getElementById(`sb-short-${i}`);
+                const elWin = document.getElementById(`sb-win-${i}`);
+
+                if (elPct) elPct.textContent = `${pct}%`;
+                if (elWin && force) elWin.textContent = wins[i] > 0 ? `🏆${wins[i]}` : '';
+
+                if (elItem && elShort) {
+                    if (teamCells[i] <= 0) {
+                        elItem.classList.add('opacity-35');
+                        elShort.classList.add('line-through');
+                    } else {
+                        elItem.classList.remove('opacity-35');
+                        elShort.classList.remove('line-through');
+                    }
+                }
+            }
+        }
+
+        function showToast(text) {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = 'toast-pill px-3 py-1 rounded-full bg-zinc-950/90 border border-zinc-700/80 text-[11px] font-bold text-white shadow-lg truncate max-w-full';
+            el.textContent = text;
+            container.appendChild(el);
+            while (container.children.length > 2) {
+                container.removeChild(container.firstChild);
+            }
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 2200);
+        }
+
+        // =========================================================================
+        // 9. PARSER DE COMENTÁRIOS E WEBSOCKET COM RECONEXÃO
+        // =========================================================================
+        function normalizeText(str) {
+            return (str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim();
+        }
+
+        function detectTeamFromText(text) {
+            const norm = normalizeText(text);
+            if (!norm) return -1;
+            const padded = ` ${norm} `;
+
+            for (let i = 0; i < teams.length; i++) {
+                const t = teams[i];
+                if (padded.includes(` ${t.short.toLowerCase()} `)) return i;
+                for (const key of t.keys) {
+                    if (padded.includes(` ${key} `)) return i;
+                }
+            }
+            return -1;
+        }
+
+        function handleIncomingEvent(payload) {
+            try {
+                const data = typeof payload === 'string' ? JSON.parse(payload) : payload;
+                const user = data.user || data.uniqueId || 'torcedor';
+                const avatar = data.avatar || data.profilePictureUrl || null;
+
+                if (data.type === 'comment' || data.type === 'chat') {
+                    const teamId = data.team !== undefined
+                        ? detectTeamFromText(String(data.team))
+                        : detectTeamFromText(data.text || data.comment || '');
+                    if (teamId !== -1) {
+                        spawnOrBoostBall(teamId, user, avatar, 0, false);
+                    }
+                } else if (data.type === 'gift') {
+                    let teamId = data.team !== undefined ? detectTeamFromText(String(data.team)) : -1;
+                    if (teamId === -1) {
+                        const saved = userTeamMap.get(user.toLowerCase());
+                        if (saved !== undefined && teamCells[saved] > 0) teamId = saved;
+                    }
+                    if (teamId === -1) {
+                        const alive = teams.filter(t => teamCells[t.id] > 0);
+                        if (alive.length > 0) teamId = alive[Math.floor(Math.random() * alive.length)].id;
+                    }
+                    if (teamId !== -1) {
+                        const coins = Number(data.coins || data.diamondCount || 1);
+                        spawnOrBoostBall(teamId, user, avatar, Math.max(1, coins), false);
+                    }
+                }
+            } catch (err) {
+                console.warn('Evento WebSocket inválido:', err);
+            }
+        }
+
+        let ws = null;
+        let wsWantConnected = false;
+        let wsReconnectTimer = null;
+
+        function setWsStatus(text, styleClass) {
+            const statusEl = document.getElementById('wsStatus');
+            statusEl.textContent = text;
+            statusEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${styleClass}`;
+        }
+
+        function connectWebSocket() {
+            const btn = document.getElementById('btnWsConnect');
+            const url = document.getElementById('wsUrlInput').value.trim();
+
+            clearTimeout(wsReconnectTimer);
+            try {
+                setWsStatus('Conectando...', 'bg-amber-500/20 text-amber-400');
+                ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    setWsStatus('Conectado (Ao Vivo)', 'bg-emerald-500/20 text-emerald-400');
+                    btn.textContent = 'Desconectar';
+                    showToast('📡 Conectado à ponte do TikTok!');
+                };
+
+                ws.onmessage = (ev) => handleIncomingEvent(ev.data);
+
+                ws.onerror = () => {
+                    setWsStatus('Erro de conexão', 'bg-rose-500/20 text-rose-400');
+                };
+
+                ws.onclose = () => {
+                    if (wsWantConnected && document.getElementById('chkWsAutoReconnect').checked) {
+                        setWsStatus('Reconectando (3s)...', 'bg-amber-500/20 text-amber-400');
+                        wsReconnectTimer = setTimeout(connectWebSocket, 3000);
+                    } else {
+                        setWsStatus('Desconectado', 'bg-zinc-800 text-zinc-400');
+                        btn.textContent = 'Conectar';
+                    }
+                };
+            } catch (e) {
+                setWsStatus('URL inválida', 'bg-rose-500/20 text-rose-400');
+                wsWantConnected = false;
+                btn.textContent = 'Conectar';
+            }
+        }
+
+        function toggleWebSocket() {
+            const btn = document.getElementById('btnWsConnect');
+            if (wsWantConnected || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) {
+                wsWantConnected = false;
+                clearTimeout(wsReconnectTimer);
+                if (ws) ws.close();
+                ws = null;
+                setWsStatus('Desconectado', 'bg-zinc-800 text-zinc-400');
+                btn.textContent = 'Conectar';
+                return;
+            }
+            wsWantConnected = true;
+            btn.textContent = 'Desconectar';
+            connectWebSocket();
+        }
+
+        // =========================================================================
+        // 10. SIMULADOR DE LIVE AUTOMÁTICA
+        // =========================================================================
+        const FAKE_USERS = ['lucas', 'gabriel', 'ana', 'pedro', 'mari', 'joao', 'rafa', 'thiago', 'bia', 'matheus', 'duda', 'igor'];
+        let simUserCounter = 1;
+        let simInterval = null;
+
+        function getSimulatedUser(allowRepeat = true) {
+            const base = FAKE_USERS[Math.floor(Math.random() * FAKE_USERS.length)];
+            if (allowRepeat && Math.random() < 0.35 && simUserCounter > 3) {
+                return `${base}_${Math.floor(Math.random() * Math.min(simUserCounter, 15)) + 1}`;
+            }
+            return `${base}_${simUserCounter++}`;
+        }
+
+        function toggleAutoSim() {
+            const btn1 = document.getElementById('btnAutoSim');
+            const btnQuick = document.getElementById('btnToggleSimQuick');
+
+            if (simInterval) {
+                clearInterval(simInterval);
+                simInterval = null;
+                btn1.textContent = 'Ativar';
+                btn1.className = 'btn-game px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold';
+                btnQuick.textContent = '▶ Simular';
+                btnQuick.className = 'btn-game px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow';
+                showToast('⏸️ Simulação pausada');
+            } else {
+                btn1.textContent = 'Parar';
+                btn1.className = 'btn-game px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold';
+                btnQuick.textContent = '⏹ Parar';
+                btnQuick.className = 'btn-game px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold shadow';
+                showToast('🎬 Simulação de live ativada');
+
+                simInterval = setInterval(() => {
+                    if (isRoundOver) return;
+                    const alive = teams.filter(t => teamCells[t.id] > 0);
+                    if (alive.length === 0) return;
+
+                    const pickedTeam = alive[Math.floor(Math.random() * alive.length)];
+                    const user = getSimulatedUser(true);
+                    const roll = Math.random();
+
+                    if (roll < 0.72) {
+                        spawnOrBoostBall(pickedTeam.id, user, null, 0, false);
+                    } else if (roll < 0.93) {
+                        spawnOrBoostBall(pickedTeam.id, user, null, 5, false);
+                    } else {
+                        spawnOrBoostBall(pickedTeam.id, user, null, 50, false);
+                    }
+                }, 1350);
+            }
+        }
+
+        // =========================================================================
+        // 11. EVENTOS DE INTERFACE E LOOP PRINCIPAL (COM DELTA-TIME)
+        // =========================================================================
+        function bindEvents() {
+            document.getElementById('btnTogglePanel').addEventListener('click', () => {
+                document.getElementById('controlPanel').classList.toggle('hidden');
+            });
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.className = 'tab-btn py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white';
+                    });
+                    btn.className = 'tab-btn py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white';
+
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            document.getElementById('btnAutoSim').addEventListener('click', toggleAutoSim);
+            document.getElementById('btnToggleSimQuick').addEventListener('click', toggleAutoSim);
+
+            document.getElementById('btnSimComment').addEventListener('click', () => {
+                const tId = Number(document.getElementById('simTeamSelect').value);
+                const user = getSimulatedUser(false);
+                spawnOrBoostBall(tId, user, null, 0, false);
+            });
+            document.getElementById('btnSimRose').addEventListener('click', () => {
+                const tId = Number(document.getElementById('simTeamSelect').value);
+                const teamUsers = balls.filter(b => !b.isBot && b.teamId === tId);
+                const user = teamUsers.length > 0
+                    ? teamUsers[Math.floor(Math.random() * teamUsers.length)].username
+                    : getSimulatedUser(false);
+                spawnOrBoostBall(tId, user, null, 5, false);
+            });
+            document.getElementById('btnSimBoss').addEventListener('click', () => {
+                const tId = Number(document.getElementById('simTeamSelect').value);
+                const teamUsers = balls.filter(b => !b.isBot && b.teamId === tId);
+                const user = teamUsers.length > 0
+                    ? teamUsers[Math.floor(Math.random() * teamUsers.length)].username
+                    : getSimulatedUser(false);
+                spawnOrBoostBall(tId, user, null, 50, false);
+            });
+
+            document.getElementById('presetSelect').addEventListener('change', (e) => {
+                activePreset = TEAM_PRESETS[e.target.value] || TEAM_PRESETS.top12;
+                teams = JSON.parse(JSON.stringify(activePreset.list));
+                wins = new Array(teams.length).fill(0);
+                roundNumber = 1;
+                initRound();
+            });
+
+            document.getElementById('rangeWinPct').addEventListener('input', (e) => {
+                targetWinPercent = Number(e.target.value);
+                document.getElementById('valWinPct').textContent = `${targetWinPercent}%`;
+                document.getElementById('metaBadge').textContent = `Meta: ${targetWinPercent}%`;
+            });
+
+            document.getElementById('rangeBaseSpeed').addEventListener('input', (e) => {
+                baseSpeedSetting = Number(e.target.value);
+                const label = baseSpeedSetting <= 0.45 ? 'Calmo' : (baseSpeedSetting <= 0.85 ? 'Moderado' : 'Rápido');
+                document.getElementById('valBaseSpeed').textContent = `${label} (${baseSpeedSetting.toFixed(2)}x)`;
+                balls.forEach(normalizeBallSpeed);
+            });
+
+            document.getElementById('chkAutoLoop').addEventListener('change', (e) => {
+                autoLoop = e.target.checked;
+            });
+
+            document.getElementById('chkSound').addEventListener('change', (e) => {
+                soundEnabled = e.target.checked;
+            });
+
+            document.getElementById('btnResetRound').addEventListener('click', () => {
+                initRound();
+                showToast('🔄 Rodada reiniciada');
+            });
+
+            document.getElementById('btnNextRoundNow').addEventListener('click', () => {
+                clearInterval(countdownTimer);
+                roundNumber++;
+                initRound();
+            });
+
+            document.getElementById('btnPauseLoopOverlay').addEventListener('click', () => {
+                autoLoop = false;
+                document.getElementById('chkAutoLoop').checked = false;
+                clearInterval(countdownTimer);
+                document.getElementById('countdownBox').classList.add('hidden');
+                showToast('⏸️ Loop automático pausado');
+            });
+
+            document.getElementById('btnWsConnect').addEventListener('click', toggleWebSocket);
+
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function gameLoop(ts) {
+            if (!lastFrameTs) lastFrameTs = ts;
+            const frameDt = Math.min(2, Math.max(0.2, (ts - lastFrameTs) / 16.667));
+            lastFrameTs = ts;
+
+            physicsAccumulator += frameDt;
+
+            // Sub-stepping: divide o dt em múltiplos passos físicos fixos para maior estabilidade
+            let subSteps = 0;
+            while (physicsAccumulator >= PHYSICS_SUB_STEP && subSteps < 6) {
+                updatePhysics(PHYSICS_SUB_STEP);
+                physicsAccumulator -= PHYSICS_SUB_STEP;
+                subSteps++;
+            }
+
+            renderFrame();
+
+            if (ts - lastStatsUpdate > 220) {
+                updateTeamCenters();
+                updateUIStats(false);
+                lastStatsUpdate = ts;
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            preloadRealShields();
+            bindEvents();
+            resizeCanvas();
+            initRound();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
